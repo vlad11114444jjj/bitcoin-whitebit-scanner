@@ -1,0 +1,9 @@
+{
+  "name": "Bitcoin WhiteBIT Scanner",
+  "short_name": "BTC Scanner",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0b1220",
+  "theme_color": "#101827",
+  "icons": []
+}

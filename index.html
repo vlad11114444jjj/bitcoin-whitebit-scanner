@@ -1,0 +1,38 @@
+<!doctype html><html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#101827"><link rel="manifest" href="manifest.webmanifest"><title>BTC WhiteBIT Scanner</title><style>
+*{box-sizing:border-box}body{margin:0;padding:20px 15px;background:#0b1220;color:#f2f6fc;font:16px -apple-system,BlinkMacSystemFont,sans-serif}main{max-width:600px;margin:auto}.muted{color:#9aa9bd;font-size:13px}.panel{background:#131e30;border:1px solid #26364d;border-radius:17px;padding:17px;margin:12px 0}.price{font-size:34px;font-weight:800;margin:8px 0}.signal{font-size:25px;font-weight:850;margin:9px 0}.buy{color:#25c28a}.sell{color:#ff6678}.wait{color:#f2bd4b}.row{display:flex;justify-content:space-between;padding:11px 0;border-bottom:1px solid #26364d;gap:8px}.row:last-child{border:0}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.metric{background:#0d1727;border-radius:12px;padding:12px}.metric small{display:block;color:#9aa9bd;font-size:12px;margin-bottom:7px} .metric b{font-size:17px}button{width:100%;padding:15px;border:0;border-radius:12px;background:#e9f1ff;color:#0b1220;font-weight:800;font-size:16px;margin-top:10px}.good{color:#25c28a}.bad{color:#ff6678}.foot{font-size:12px;line-height:1.5;color:#9aa9bd}
+</style></head><body><main>
+<div class="muted">WHITEBIT · SPOT</div><h2 style="margin:5px 0">Bitcoin Scanner <span class="muted">BTC/USDT</span></h2>
+<section class="panel"><div class="muted">Поточна ціна BTC/USDT</div><div id="price" class="price">Завантаження…</div><div id="updated" class="muted">Підключення до WhiteBIT</div><button id="refresh">Оновити аналіз</button></section>
+<section class="panel"><div class="muted">Сигнал · підтвердження 4H + 1H</div><div id="signal" class="signal wait">АНАЛІЗУЮ…</div><div id="reason" class="muted">Завантажую свічки та індикатори.</div></section>
+<section class="panel"><b>Орієнтовний торговий план</b><div class="row"><span class="muted">Можливий вхід</span><b id="entry">—</b></div><div class="row"><span class="muted">Ціль продажу</span><b id="target" class="good">—</b></div><div class="row"><span class="muted">Скасування сценарію</span><b id="stop" class="bad">—</b></div></section>
+<div class="grid"><div class="metric"><small>4H · напрямок</small><b id="trend4">—</b></div><div class="metric"><small>1H · напрямок</small><b id="trend1">—</b></div><div class="metric"><small>RSI 1H</small><b id="rsi">—</b></div><div class="metric"><small>MACD 1H</small><b id="macd">—</b></div><div class="metric"><small>EMA 20 / 50 · 1H</small><b id="ema">—</b></div><div class="metric"><small>Обсяг 1H</small><b id="vol">—</b></div></div>
+<section class="panel"><div class="muted"><b class="good">КУПІВЛЯ</b> — умови збігаються<br><b class="bad">ПРОДАЖ</b> — ознаки ослаблення<br><b style="color:#f2bd4b">ОЧІКУВАТИ</b> — чіткого сигналу немає</div></section>
+<p class="foot">Дані: публічний API WhiteBIT через серверну функцію Netlify, BTC_USDT. Без API-ключа, доступу до балансу чи можливості виставляти ордери. Рівні й сигнали є технічними підказками, а не гарантією прибутку. Перевіряйте ціну на WhiteBIT перед угодою. Потрібен інтернет.</p>
+</main><script>
+const $=x=>document.getElementById(x);
+const money=x=>Number(x).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+async function candles(tf){
+  const url=`/.netlify/functions/whitebit?interval=${encodeURIComponent(tf)}&limit=240`;
+  const r=await fetch(url,{cache:'no-store'});
+  const j=await r.json().catch(()=>null);
+  if(!r.ok||!j||!j.success||!Array.isArray(j.result))throw Error((j&&j.error)||'Не вдалося отримати свічки WhiteBIT');
+  return j.result.map(x=>({o:+x[1],c:+x[2],h:+x[3],l:+x[4],v:+x[5]}));
+}
+function ema(a,n){let k=2/(n+1),o=[];a.forEach((v,i)=>o.push(i?v*k+o[i-1]*(1-k):v));return o}
+function rsi(a,n=14){let g=0,l=0;for(let i=a.length-n;i<a.length;i++){let d=a[i]-a[i-1];if(d>0)g+=d;else l-=d}return l===0?100:100-1/(1+g/l)}
+function analyze(c){let a=c.map(x=>x.c),e20=ema(a,20),e50=ema(a,50),e12=ema(a,12),e26=ema(a,26),line=e12.map((v,i)=>v-e26[i]),sig=ema(line,9),avg=c.slice(-21,-1).reduce((s,x)=>s+x.v,0)/20;let tr=[];for(let i=1;i<c.length;i++)tr.push(Math.max(c[i].h-c[i].l,Math.abs(c[i].h-c[i-1].c),Math.abs(c[i].l-c[i-1].c)));return{p:a.at(-1),e20:e20.at(-1),e50:e50.at(-1),r:rsi(a),hist:line.at(-1)-sig.at(-1),vr:c.at(-1).v/(avg||1),atr:tr.slice(-14).reduce((s,x)=>s+x,0)/14,bull:a.at(-1)>e50.at(-1)&&e20.at(-1)>e50.at(-1),bear:a.at(-1)<e50.at(-1)&&e20.at(-1)<e50.at(-1)}}
+async function run(){
+  $('signal').textContent='АНАЛІЗУЮ…';$('signal').className='signal wait';$('reason').textContent='Отримую свічки WhiteBIT…';
+  try{
+    let [c1,c4]=await Promise.all([candles('1h'),candles('4h')]);
+    if(c1.length<205||c4.length<205)throw Error('WhiteBIT повернув недостатньо свічок для EMA 50/200');
+    let a=analyze(c1),b=analyze(c4),buy=b.bull&&a.bull&&a.hist>0&&a.r>=48&&a.r<=68&&a.vr>=.85,sell=(a.bear&&a.hist<0)||(a.r>75&&a.hist<0),s=buy?'КУПІВЛЯ':sell?'ПРОДАЖ':'ОЧІКУВАТИ';
+    $('price').textContent='$'+money(a.p);$('updated').textContent='Оновлено: '+new Date().toLocaleString('uk-UA');$('signal').textContent=s;$('signal').className='signal '+(buy?'buy':sell?'sell':'wait');
+    $('reason').textContent=buy?'Тренд 4H і 1H висхідний; MACD, RSI та обсяг підтверджують умови.':sell?'Є ознаки ослаблення руху. Перевірте свою позицію та план виходу.':'Умови входу не збігаються повністю. Дочекайтеся підтвердження.';
+    $('trend4').textContent=b.bull?'Висхідний':b.bear?'Низхідний':'Боковий';$('trend1').textContent=a.bull?'Висхідний':a.bear?'Низхідний':'Нейтральний';$('rsi').textContent=a.r.toFixed(1);$('macd').textContent=a.hist>0?'Позитивний':'Негативний';$('ema').textContent=money(a.e20)+' / '+money(a.e50);$('vol').textContent=(a.vr*100).toFixed(0)+'% від середнього';
+    let risk=Math.max(a.atr*1.5,a.p*.004);$('entry').textContent=(buy||sell)?'$'+money(a.p):'Поки немає';$('target').textContent=(buy||sell)?'$'+money(a.p+(buy?2:-1)*risk):'Поки немає';$('stop').textContent=(buy||sell)?'$'+money(a.p+(buy?-1:1)*risk):'Поки немає';
+  }catch(e){$('signal').textContent='НЕМАЄ ДАНИХ';$('signal').className='signal wait';$('reason').textContent=e.message;$('updated').textContent='Помилка отримання даних'}
+}
+$('refresh').onclick=run;run();setInterval(run,60000);
+if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
+</script></body></html>
